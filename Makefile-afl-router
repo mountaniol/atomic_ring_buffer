@@ -1,0 +1,24 @@
+CC = afl-clang-fast
+CFLAGS = -Wall -Wextra -std=c11 -O3 -ggdb -march=native -funroll-loops -fomit-frame-pointer
+LIBS = -pthread
+
+# Two router-harness binaries: default line-format lanes and the indexed
+# variant.  ring_router.c and ring_buf.c are compiled directly into each so
+# everything gets AFL instrumentation.  The allocator renames route library
+# allocations through the harness's failable wrappers (fault injection is
+# the only way to reach the rb_router_create() failure-unwind paths).
+TARGET = ring_router_afl.out
+TARGET_IDX = ring_router_afl_idx.out
+SRCS = ring_router_afl.c ring_router.c ring_router.h ring_buf.c ring_buf.h
+DEFS = -Dcalloc=fz_calloc -Daligned_alloc=fz_aligned_alloc
+
+all: $(TARGET) $(TARGET_IDX)
+
+$(TARGET): $(SRCS)
+	$(CC) $(CFLAGS) $(DEFS) -o $(TARGET) ring_router_afl.c ring_router.c ring_buf.c $(LIBS)
+
+$(TARGET_IDX): $(SRCS)
+	$(CC) $(CFLAGS) $(DEFS) -DRB_INT_INDEXED -o $(TARGET_IDX) ring_router_afl.c ring_router.c ring_buf.c $(LIBS)
+
+clean:
+	rm -f $(TARGET) $(TARGET_IDX)
